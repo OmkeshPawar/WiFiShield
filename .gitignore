@@ -1,0 +1,4 @@
+wifi_security_report.txt
+__pycache__/
+*.pyc
+.env
