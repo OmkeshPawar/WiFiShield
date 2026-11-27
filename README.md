@@ -54,3 +54,14 @@ Configure 2026 Hackathon
 
 ## ⚠️ Disclaimer
 WiFiShield is an educational cybersecurity awareness project. Its security analysis is intended as a basic risk assessment, not a guarantee of network safety.
+
+## 📸 Project Screenshots
+
+### WiFiShield Main Interface
+![Main Interface](screenshots/wifi-shield-main.png)
+
+### WiFi Security Scan
+![Scan Result](screenshots/wifi-shield-scan.png)
+
+### Security Report
+![Security Report](screenshots/wifi-shield-report.png)
