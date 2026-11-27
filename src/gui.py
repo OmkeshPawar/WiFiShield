@@ -1,7 +1,8 @@
-
-from socket import error
 import tkinter as tk
-from tkinter import ttk
+import socket
+import subprocess
+from datetime import datetime
+from tkinter import messagebox
 
 # Main window
 root = tk.Tk()
@@ -40,7 +41,14 @@ status = tk.Label(
     bg="#1e293b"
 )
 status.pack(pady=15)
-
+internet_status = tk.Label(
+    dashboard,
+    text="Internet Status: Not Checked",
+    font=("Arial", 14, "bold"),
+    fg="#facc15",
+    bg="#1e293b"
+)
+internet_status.pack(pady=15)
 score = tk.Label(
     dashboard,
     text="Security Score: -- / 100",
@@ -68,16 +76,36 @@ recommendation = tk.Label(
     wraplength=600
 )
 recommendation.pack(pady=15)
+last_scan = {}
 
 # Scan function
 
-def scan_wifi():
-    import subprocess
 
+def scan_wifi():
+    global last_scan
+    # Update dashboard
     status.config(text="Network Status: Scanning...")
     score.config(text="Security Score: Checking...")
     risk.config(text="Risk Level: Checking...")
+    internet_status.config(
+        text="Internet Status: Checking...",
+        fg="#facc15"
+    )
 
+    # Check internet connection
+    try:
+        with socket.create_connection(("1.1.1.1", 53), timeout=3):
+            internet_status.config(
+                text="Internet Status: Connected",
+                fg="#22c55e"
+            )
+    except OSError:
+        internet_status.config(
+            text="Internet Status: No Internet",
+            fg="#ef4444"
+        )
+
+    # Check Wi-Fi security
     try:
         result = subprocess.run(
             ["netsh", "wlan", "show", "interfaces"],
@@ -86,12 +114,10 @@ def scan_wifi():
             timeout=10
         )
 
-        output = result.stdout
-
         authentication = ""
         cipher = ""
 
-        for line in output.splitlines():
+        for line in result.stdout.splitlines():
             if ":" in line:
                 key, value = line.split(":", 1)
                 key = key.strip().lower()
@@ -106,9 +132,13 @@ def scan_wifi():
         if not authentication:
             status.config(text="Network Status: No Wi-Fi found")
             score.config(text="Security Score: -- / 100")
-            risk.config(text="Risk Level: Unknown")
+            risk.config(text="Risk Level: Unknown", fg="#94a3b8")
+            recommendation.config(
+                text="Safety Recommendation: Connect to a Wi-Fi network first."
+            )
             return
 
+        # Calculate security score
         if "open" in authentication and "none" in cipher:
             security_score = 0
             risk_level = "HIGH"
@@ -129,52 +159,124 @@ def scan_wifi():
             security_score = 0
             risk_level = "UNKNOWN"
 
+        # Update dashboard
         status.config(text="Network Status: Scan Completed")
         score.config(
             text=f"Security Score: {security_score} / 100"
         )
-        risk.config(text=f"Risk Level: {risk_level}")
-    
+
+        # Risk indicator colour
         if risk_level == "HIGH":
-            recommendation.config(
-            text="Safety Recommendation: Avoid banking and sensitive activities on this network."
-    )
+            risk_color = "#ef4444"
+            message = "Avoid banking and sensitive activities on this network."
 
         elif risk_level == "MODERATE":
-            recommendation.config(
-            text="Safety Recommendation: Use HTTPS websites and a trusted VPN."
-    )
+            risk_color = "#facc15"
+            message = "Use HTTPS websites and a trusted VPN."
 
         elif risk_level == "LOW":
-            recommendation.config(
-            text="Safety Recommendation: Strong Wi-Fi encryption detected. Stay cautious."
-    )
+            risk_color = "#22c55e"
+            message = "Strong Wi-Fi encryption detected. Stay cautious."
 
         else:
-            recommendation.config(
-            text="Safety Recommendation: Unable to determine network safety."
-    )
+            risk_color = "#94a3b8"
+            message = "Unable to determine network safety."
 
+        risk.config(
+            text=f"Risk Level: {risk_level}",
+            fg=risk_color
+        )
+
+        recommendation.config(
+            text=f"Safety Recommendation: {message}"
+        )
+        last_scan = {
+            "date": datetime.now().strftime("%d-%m-%Y %H:%M:%S"),
+            "internet": internet_status.cget("text"),
+            "score": security_score,
+            "risk": risk_level,
+            "recommendation": message
+        }
     except Exception as error:
         status.config(text="Network Status: Scan Failed")
         score.config(text="Security Score: -- / 100")
-        risk.config(text="Risk Level: Unknown")
-        print("Error:", error)
+        risk.config(text="Risk Level: Unknown", fg="#94a3b8")
+        recommendation.config(
+            text="Safety Recommendation: Unable to complete scan."
+        )
+        print("Error:", socket.error)
+
+
+def save_report():
+    if not last_scan:
+        messagebox.showwarning(
+            "No Scan Available",
+            "Please scan Wi-Fi before saving a report."
+        )
+        return
+
+    report = f"""
+========== WiFiShield Security Report ==========
+
+Scan Date: {last_scan['date']}
+{last_scan['internet']}
+
+Security Score: {last_scan['score']} / 100
+Risk Level: {last_scan['risk']}
+
+Safety Recommendation:
+{last_scan['recommendation']}
+
+=================================================
+"""
+
+    try:
+        with open("wifi_security_report.txt", "w", encoding="utf-8") as file:
+            file.write(report)
+
+        messagebox.showinfo(
+            "Report Saved",
+            "Your WiFiShield security report was saved successfully!"
+        )
+
+    except OSError as error:
+        messagebox.showerror("Save Error", str(error))
 
 
 # Scan button
 scan_button = tk.Button(
     root,
-    text="SCAN WI-FI",
-    font=("Arial", 16, "bold"),
+    text="🔍  SCAN WI-FI",
+    font=("Arial", 18, "bold"),
     bg="#0284c7",
     fg="white",
     activebackground="#0369a1",
+    activeforeground="white",
     width=20,
-    pady=12,
+    height=2,
+    relief="flat",
+    cursor="hand2",
     command=scan_wifi
 )
 scan_button.pack(pady=15)
+
+# Save Report button
+report_button = tk.Button(
+    root,
+    text="📄  SAVE REPORT",
+    font=("Arial", 14, "bold"),
+    bg="#16a34a",
+    fg="white",
+    activebackground="#15803d",
+    activeforeground="white",
+    width=24,
+    height=2,
+    relief="flat",
+    cursor="hand2",
+    command=save_report
+)
+report_button.pack(pady=10)
+
 
 # Footer
 footer = tk.Label(
