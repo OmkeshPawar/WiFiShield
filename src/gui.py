@@ -1,14 +1,27 @@
+
 import tkinter as tk
 import socket
 import subprocess
 from datetime import datetime
 from tkinter import messagebox
 
+
+# Internet connection checker
+def check_internet():
+    try:
+        socket.create_connection(("8.8.8.8", 53), timeout=3).close()
+        return True
+    except OSError:
+        return False
+
+
 # Main window
 root = tk.Tk()
 root.title("WiFiShield - Public Wi-Fi Safety")
-root.geometry("800x600")
+root.geometry("800x700")
+root.minsize(700, 650)
 root.configure(bg="#101827")
+
 
 # Heading
 title = tk.Label(
@@ -18,7 +31,8 @@ title = tk.Label(
     fg="#38bdf8",
     bg="#101827"
 )
-title.pack(pady=(30, 5))
+title.pack(pady=(20, 5))
+
 
 subtitle = tk.Label(
     root,
@@ -29,9 +43,16 @@ subtitle = tk.Label(
 )
 subtitle.pack(pady=5)
 
+
 # Dashboard
-dashboard = tk.Frame(root, bg="#1e293b", padx=30, pady=30)
-dashboard.pack(pady=35, padx=40, fill="x")
+dashboard = tk.Frame(
+    root,
+    bg="#1e293b",
+    padx=30,
+    pady=20
+)
+dashboard.pack(pady=20, padx=40, fill="x")
+
 
 status = tk.Label(
     dashboard,
@@ -40,7 +61,10 @@ status = tk.Label(
     fg="white",
     bg="#1e293b"
 )
-status.pack(pady=15)
+status.pack(pady=10)
+
+
+# Internet Status
 internet_status = tk.Label(
     dashboard,
     text="Internet Status: Not Checked",
@@ -48,7 +72,10 @@ internet_status = tk.Label(
     fg="#facc15",
     bg="#1e293b"
 )
-internet_status.pack(pady=15)
+internet_status.pack(pady=10)
+
+
+# Security Score
 score = tk.Label(
     dashboard,
     text="Security Score: -- / 100",
@@ -56,8 +83,10 @@ score = tk.Label(
     fg="#38bdf8",
     bg="#1e293b"
 )
-score.pack(pady=15)
+score.pack(pady=10)
 
+
+# Risk Level
 risk = tk.Label(
     dashboard,
     text="Risk Level: Unknown",
@@ -65,8 +94,10 @@ risk = tk.Label(
     fg="#facc15",
     bg="#1e293b"
 )
-risk.pack(pady=15)
+risk.pack(pady=10)
 
+
+# Recommendation
 recommendation = tk.Label(
     dashboard,
     text="Safety Recommendation: Waiting for scan",
@@ -75,37 +106,66 @@ recommendation = tk.Label(
     bg="#1e293b",
     wraplength=600
 )
-recommendation.pack(pady=15)
+recommendation.pack(pady=10)
+
+
 last_scan = {}
 
-# Scan function
 
-
-def scan_wifi():
-    global last_scan
-    # Update dashboard
-    status.config(text="Network Status: Scanning...")
-    score.config(text="Security Score: Checking...")
-    risk.config(text="Risk Level: Checking...")
+# Update Internet Status
+def update_internet_status():
     internet_status.config(
         text="Internet Status: Checking...",
         fg="#facc15"
     )
 
-    # Check internet connection
-    try:
-        with socket.create_connection(("1.1.1.1", 53), timeout=3):
-            internet_status.config(
-                text="Internet Status: Connected",
-                fg="#22c55e"
-            )
-    except OSError:
+    root.update_idletasks()
+
+    if check_internet():
         internet_status.config(
-            text="Internet Status: No Internet",
+            text="Internet Status: CONNECTED",
+            fg="#22c55e"
+        )
+    else:
+        internet_status.config(
+            text="Internet Status: DISCONNECTED",
             fg="#ef4444"
         )
+        
+# Automatic Internet Checking
+def auto_update_internet_status():
+    update_internet_status()
+    root.after(5000, auto_update_internet_status)
 
-    # Check Wi-Fi security
+
+# Manual Refresh Button
+refresh_button = tk.Button(
+    dashboard,
+    text="🔄 REFRESH INTERNET STATUS",
+    font=("Arial", 11, "bold"),
+    bg="#2563eb",
+    fg="white",
+    activebackground="#1d4ed8",
+    activeforeground="white",
+    width=27,
+    height=2,
+    relief="flat",
+    cursor="hand2",
+    command=update_internet_status
+)
+refresh_button.pack(pady=10)
+
+
+# Scan Wi-Fi Function
+def scan_wifi():
+    global last_scan
+
+    status.config(text="Network Status: Scanning...")
+    score.config(text="Security Score: Checking...")
+    risk.config(text="Risk Level: Checking...")
+
+    update_internet_status()
+
     try:
         result = subprocess.run(
             ["netsh", "wlan", "show", "interfaces"],
@@ -130,15 +190,22 @@ def scan_wifi():
                     cipher = value.lower()
 
         if not authentication:
-            status.config(text="Network Status: No Wi-Fi found")
-            score.config(text="Security Score: -- / 100")
-            risk.config(text="Risk Level: Unknown", fg="#94a3b8")
+            status.config(
+                text="Network Status: No Wi-Fi found"
+            )
+            score.config(
+                text="Security Score: -- / 100"
+            )
+            risk.config(
+                text="Risk Level: Unknown",
+                fg="#94a3b8"
+            )
             recommendation.config(
                 text="Safety Recommendation: Connect to a Wi-Fi network first."
             )
             return
 
-        # Calculate security score
+        # Calculate Security Score
         if "open" in authentication and "none" in cipher:
             security_score = 0
             risk_level = "HIGH"
@@ -159,13 +226,16 @@ def scan_wifi():
             security_score = 0
             risk_level = "UNKNOWN"
 
-        # Update dashboard
-        status.config(text="Network Status: Scan Completed")
+        # Update Dashboard
+        status.config(
+            text="Network Status: Scan Completed"
+        )
+
         score.config(
             text=f"Security Score: {security_score} / 100"
         )
 
-        # Risk indicator colour
+        # Risk Colours and Recommendations
         if risk_level == "HIGH":
             risk_color = "#ef4444"
             message = "Avoid banking and sensitive activities on this network."
@@ -190,6 +260,7 @@ def scan_wifi():
         recommendation.config(
             text=f"Safety Recommendation: {message}"
         )
+
         last_scan = {
             "date": datetime.now().strftime("%d-%m-%Y %H:%M:%S"),
             "internet": internet_status.cget("text"),
@@ -197,16 +268,21 @@ def scan_wifi():
             "risk": risk_level,
             "recommendation": message
         }
+
     except Exception as error:
         status.config(text="Network Status: Scan Failed")
         score.config(text="Security Score: -- / 100")
-        risk.config(text="Risk Level: Unknown", fg="#94a3b8")
+        risk.config(
+            text="Risk Level: Unknown",
+            fg="#94a3b8"
+        )
         recommendation.config(
             text="Safety Recommendation: Unable to complete scan."
         )
-        print("Error:", socket.error)
+        print("Error:", error)
 
 
+# Save Report Function
 def save_report():
     if not last_scan:
         messagebox.showwarning(
@@ -231,7 +307,11 @@ Safety Recommendation:
 """
 
     try:
-        with open("wifi_security_report.txt", "w", encoding="utf-8") as file:
+        with open(
+            "wifi_security_report.txt",
+            "w",
+            encoding="utf-8"
+        ) as file:
             file.write(report)
 
         messagebox.showinfo(
@@ -243,10 +323,10 @@ Safety Recommendation:
         messagebox.showerror("Save Error", str(error))
 
 
-# Scan button
+# Scan Button
 scan_button = tk.Button(
     root,
-    text="🔍  SCAN WI-FI",
+    text="🔍 SCAN WI-FI",
     font=("Arial", 18, "bold"),
     bg="#0284c7",
     fg="white",
@@ -258,12 +338,13 @@ scan_button = tk.Button(
     cursor="hand2",
     command=scan_wifi
 )
-scan_button.pack(pady=15)
+scan_button.pack(pady=10)
 
-# Save Report button
+
+# Save Report Button
 report_button = tk.Button(
     root,
-    text="📄  SAVE REPORT",
+    text="📄 SAVE REPORT",
     font=("Arial", 14, "bold"),
     bg="#16a34a",
     fg="white",
@@ -275,7 +356,7 @@ report_button = tk.Button(
     cursor="hand2",
     command=save_report
 )
-report_button.pack(pady=10)
+report_button.pack(pady=8)
 
 
 # Footer
@@ -286,6 +367,12 @@ footer = tk.Label(
     fg="#94a3b8",
     bg="#101827"
 )
-footer.pack(side="bottom", pady=20)
+footer.pack(side="bottom", pady=10)
 
+
+# Start Automatic Internet Checking
+auto_update_internet_status()
+
+
+# Start Application
 root.mainloop()
