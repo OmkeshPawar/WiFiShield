@@ -5,7 +5,6 @@ import json
 import uuid
 from datetime import datetime, timezone
 
-
 NETWORKS = [
     {
         "ssid": "Public_WiFi",
